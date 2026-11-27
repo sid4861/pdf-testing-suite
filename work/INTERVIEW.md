@@ -213,8 +213,11 @@ building the surface**: `runSpec` had taken a `pageMap` since W-02 and `pdfsuite
 second one — SR-SURFACE-PARITY had even named the gap and nobody had read the row. Second,
 **a decision that overrides the engine belongs in the engine's decision, not after it**:
 the map used to be applied to the checker's result, which left every finding describing
-the binding it had replaced. Everything through W-46 is committed as `c3216aa`; W-52, W-06,
-W-48, W-53, W-54 and W-55 sit on top, **uncommitted**.
+the binding it had replaced. Everything through W-54 is committed (`c3216aa` … `e2c7232`); **W-55 and W-56 are
+`a6ce5cb`**, made on `main` after the SR guard refused the first attempt — it asked for
+the four records that *describe* the files, and each now says what did **not** change as
+well as what did, which is the honest answer and not the `no SR affected` hatch. Nothing
+is pushed.
 
 `docs/ARCHITECTURE.md` and its SVGs were first landed on branch
 `architecture-diagrams-records`, PR #3, stacked on PR #2. The 2026-10-14→16 spec work and W-03
