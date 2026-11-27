@@ -726,3 +726,161 @@ table.spec-checks tr:hover { background: var(--hover, #f8fafc); }
 .cs-colgrip:hover::after { opacity: 1; }
 .cs-keys { font-size: 11px; color: var(--faint); line-height: 1.6; margin: 8px 0 0; }
 .cs-keys b { font-weight: 600; color: var(--muted); }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Pair sheets with PDF pages — SR-SPEC-CHECK decision 2a, W-55.
+
+   Two columns, small rectangles, click one then the other. The lit state
+   matters more than it looks: with a pairing picked, the partner on the
+   other side is ringed, so the thing being decided is visible on both
+   sides at once rather than held in the head.
+   ───────────────────────────────────────────────────────────────────── */
+.sp-map-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  background: color-mix(in srgb, #0b1220 42%, transparent);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  animation: sp-map-fade .14s ease-out;
+}
+@keyframes sp-map-fade { from { opacity: 0 } to { opacity: 1 } }
+.sp-map {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); width: min(1000px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: sp-map-rise .16s ease-out;
+}
+@keyframes sp-map-rise { from { transform: translateY(6px); opacity: .6 } to { transform: none; opacity: 1 } }
+.sp-map-head {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px 18px 12px; border-bottom: 1px solid var(--border);
+}
+.sp-map-head h2 { margin: 0; font-size: 15px; }
+.sp-map-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); max-width: 72ch; line-height: 1.5; }
+.sp-map-x {
+  margin-left: auto; border: 0; background: none; color: var(--faint);
+  font-size: 14px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+}
+.sp-map-x:hover { background: var(--faint-bg, var(--bg)); color: var(--text); }
+.sp-map-hint {
+  margin: 0; padding: 8px 18px; font-size: 12px; color: var(--indigo);
+  background: var(--indigo-soft); border-bottom: 1px solid var(--border);
+}
+
+/* The two columns. They scroll on their own, so a 60-page PDF does not
+   push the footer — and the Apply button — off the dialog. */
+.sp-map-cols {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+  min-height: 0; flex: 1 1 auto;
+}
+.sp-map-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; }
+.sp-map-col + .sp-map-col { border-left: 1px solid var(--border); }
+.sp-map-col h3 {
+  margin: 0 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--faint); display: flex; align-items: center; gap: 6px;
+}
+.sp-map-n {
+  font-size: 10px; letter-spacing: 0; padding: 1px 5px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+}
+.sp-map-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px; overflow-y: auto; min-height: 0; padding: 2px;
+  align-content: start;
+}
+.sp-map-grid.pages { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+
+.sp-map-cell {
+  position: relative; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); text-align: left; padding: 0; overflow: hidden;
+  transition: border-color .12s, box-shadow .12s, background .12s;
+}
+.sp-map-cell.byhand { border-color: var(--indigo); background: var(--indigo-soft); }
+.sp-map-cell.lit { box-shadow: 0 0 0 2px var(--indigo-soft); border-color: var(--indigo); }
+.sp-map-cell.picked { box-shadow: 0 0 0 2px var(--indigo); border-color: var(--indigo); }
+.sp-map-hit {
+  display: block; width: 100%; border: 0; background: none; cursor: pointer;
+  text-align: left; padding: 8px 9px; font: inherit; color: inherit;
+}
+.sp-map-cell.page { display: block; cursor: pointer; padding: 6px 6px 7px; font: inherit; color: inherit; }
+.sp-map-tab {
+  display: inline-block; font-size: 12px; font-weight: 700; color: var(--text);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 5px;
+  padding: 0 6px; margin-bottom: 4px; max-width: 100%; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-map-name {
+  display: block; font-size: 11px; color: var(--text); line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-map-to { display: block; font-size: 10px; color: var(--faint); margin-top: 3px; }
+.sp-map-to.byhand { color: var(--indigo); font-weight: 600; }
+.sp-map-undo {
+  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 5px; background: none; color: var(--faint);
+  font-size: 10px; line-height: 18px; cursor: pointer;
+}
+.sp-map-undo:hover { background: var(--red-soft); color: var(--red); }
+
+/* A PDF page rectangle. The thumbnail is the image the run already
+   rendered — no second render, and nothing at all before the first run. */
+.sp-map-thumb {
+  width: 100%; aspect-ratio: 4 / 3; border-radius: 4px;
+  background: var(--panel) center/cover no-repeat; border: 1px solid var(--border);
+  display: grid; place-items: center;
+}
+.sp-map-blank { font-size: 15px; font-weight: 600; color: var(--faint); }
+.sp-map-pn { display: inline-block; font-size: 11px; font-weight: 600; margin-top: 4px; }
+.sp-map-claim {
+  display: block; font-size: 10px; color: var(--muted); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-map-claim.byhand { color: var(--indigo); font-weight: 600; }
+.sp-map-claim.none { color: var(--faint); font-style: italic; }
+
+.sp-map-foot {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; border-top: 1px solid var(--border); background: var(--bg);
+}
+.sp-map-flag {
+  font-size: 11px; color: var(--muted); background: var(--panel);
+  border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch;
+}
+.sp-map-acts { margin-left: auto; display: flex; gap: 8px; }
+
+/* The button that opens it, in the app header. */
+.sp-map-open { display: inline-flex; align-items: center; gap: 6px; }
+.sp-map-open.on { border-color: var(--indigo); color: var(--indigo); }
+.sp-map-badge {
+  font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 5px;
+  border-radius: 999px; background: var(--indigo); color: #fff;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   A check whose values are sentences — W-56.
+
+   The four columns are right for measurements and wrong for wording: in a
+   closed rail they are about 70px, and "On-time means delivered within the
+   booked one-hour window." came out one word per line. A long check takes
+   the whole row instead and stacks its two readings, so the eye compares
+   them down the page rather than across two narrow columns.
+   ───────────────────────────────────────────────────────────────────── */
+table.spec-checks tr.wide > td { padding: 7px 8px 8px; }
+.cw-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+.cw-head b { font-weight: 600; }
+.cw-cell { margin-left: auto; }
+.cw-line {
+  display: flex; gap: 7px; align-items: baseline; padding: 1px 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cw-tag {
+  flex: 0 0 62px; font-family: inherit; font-size: 10px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--faint); font-weight: 600;
+  font-family: system-ui, sans-serif;
+}
+/* The PDF's reading is the one that is wrong; `nth-of-type` counted the
+   header div as well and reddened the spec's line instead. */
+tr.no .cw-line.pdf { color: var(--red); font-weight: 600; }
+.cw-line.diff { color: var(--muted); }
+tr.no .cw-line.diff { color: var(--red); }
+.cw-line.diff .check-note { display: block; color: var(--faint); font-weight: 400; }

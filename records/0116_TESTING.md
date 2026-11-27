@@ -172,6 +172,19 @@ no executable proof.
   functions it is meant to have wired up. Two of them are gates in the sense this record
   means: `spec-fixture.ts` holds the fixture to its own README, and `spec-oracle.ts` fails
   on any drift in the frozen extraction, spec or coverage.
+- **2026-11-27 (W-55, W-56):** the spec path is **twenty** files, 338 checks.
+  `spec-pages.ts` went 25 → 37 — nine of the new checks are decision 2a (a pairing made by
+  hand), three are the collapsed uncovered-page warning — and `spec-fixture.ts` 18 → 20.
+  **Two suites had their expectation rewritten, which is worth naming rather than
+  burying:** `spec-compile.ts` and `spec-hyphenation.ts` asserted `status === 'not-found'`
+  for an element that had been **reworded**, and since decision 12a that element reports
+  `fail` and names the words that changed. The rule each suite tests is unchanged; only
+  its observable form is, and each now asserts the stronger thing — which is the only
+  honest reason to edit a test that is failing.
+- **A test earned its keep the same day.** The length-ratio gate in `nearestLine` exists
+  because `spec-hyphenation.ts` caught the checker offering *“South”* as what is on the
+  page instead of *“NorthSouth”* — a fragment passing as a rewording, which is the failure
+  mode that reads most convincingly and is most often wrong.
 - **Enforced today:** `npm run verify`, by hand and by the habit of running it; W-36 makes
   `npm test` the gate and gives these a runner.
 

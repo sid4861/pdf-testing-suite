@@ -19,7 +19,7 @@ ball: agent
 | **What** | A fourth workspace after **Inspect**, called **Create spec**. A page-sized canvas with drag-and-drop elements — text with its full typography, tables with rows, columns and widths set by number or by dragging an edge, images from a file or base64, a layer stack and page background — and **a Template v2 workbook written underneath as you draw**. A **Workbook** view in the same tab shows it in sheetpane |
 | **Why** | **Siddharth, 2026-11-18:** *"this feature is useful in creating the spec in a visual way rather than creating it in excel."* Authoring the workbook by hand is the hardest part of the product. A canvas also **cannot produce most of the errors the format exists to catch**: a dragged element has an exact position in a known unit, a font size comes from a number field, so `unit-missing`, `unit-in-value`, `approximate-value` and `number-expected` are structurally impossible |
 | **Done when** | A page drawn on the canvas produces a workbook that `pdfsuite spec --validate-only` accepts with **zero errors**, and that workbook checks a matching PDF |
-| **Status** | 🟡 in progress · 7 of 9 DoD done (2026-11-18) · three rulings answered **provisionally**, below |
+| **Status** | 🟡 in progress · 8 of 10 DoD done (2026-11-18) · three rulings answered **provisionally**, below |
 | **Waits on** | nothing to build; three rulings to confirm or overturn |
 | **Who** | `agent` · Opus |
 | **Record** | [SR-SPEC-INTAKE](../../records/0101_SPEC-intake.md) (the format it writes) · [SR-SURFACE-PARITY](../../records/0106_SURFACE-parity.md) (one new UI-only row) · a new SR for the canvas itself |
@@ -89,7 +89,8 @@ visible rather than buried in code.
 | 6 · the record | an SR for the canvas and its mapping; the UI-only row in SR-SURFACE-PARITY with its reason | ⏳ |
 | 7 · a mockup, not a form | **edit on the page**: double-click text to type it, double-click a table to type its column headers, click an empty image frame to choose a picture, drag a column edge to move width between two columns. Stacking reorders by **swapping**, so the canvas matches the layer list | ✅ |
 | 8 · the keys and the history | **Delete**/Backspace removes · **arrows** nudge a sixteenth, Shift a quarter · **Enter**/F2 edits · **Tab** cycles the stack · **Ctrl+D** duplicates · **Ctrl+[ / ]** restack · **Esc** backs out · **Ctrl+Z / Ctrl+Shift+Z** undo and redo, with buttons beside the zoom. A drag is **one** undo step, not forty. Editing focuses the caret and selects what is there | ✅ |
-| 9 · the rest | multi-select; marquee select; dragging a row's height; alignment guides | ⏳ |
+| 9 · behind a flag | `createSpec` / `FEATURE_CREATE_SPEC`. **Off by default in the package** — the one flag that is, because the rule that defaults are ON protects finished features from a typo and is not a licence to ship an unfinished one to everyone who installs `@pdfsuite/ui`. The guard is in three places: the tab list, the header bar and the body, and a `create` workspace with the flag off falls back to Compare so nobody is stranded on a tab that is not there | ✅ |
+| 10 · the rest | multi-select; marquee select; dragging a row's height; alignment guides | ⏳ |
 
 ### Verified end to end in the app, 2026-11-18
 
@@ -119,6 +120,10 @@ than implying everything drawn is verified. Fills and image content are carried 
 check nothing, and a person drawing a page deserves to know that while they draw.
 
 ## Hazards
+
+- **The default is `false`, and that is the exception in `flags.ts`.** When the canvas is
+  finished, flip it to `true` with the rest and delete the paragraph explaining why it was
+  not — an exception nobody removes becomes a rule nobody understands.
 
 - **`contentEditable` focuses nothing.** Setting it makes a box typable and leaves the
   caret where it was, so a double-click looked like it did nothing — the outline appeared and

@@ -89,6 +89,32 @@ interface SpecState {
   setTargetPdfPage: (n: number) => void;
   setTargetSpecPage: (n: number) => void;
 
+  /**
+   * Which sheet checks which PDF page, where somebody has said so by hand
+   * (SR-SPEC-CHECK decision 2a) — spec page number → 1-based PDF page.
+   *
+   * **The same object the CLI builds from `--pages "1:2,2:3"`**, passed to the
+   * same `runSpec` option. The panel is a way of writing it, not a second
+   * mechanism: a pairing made here and a pairing made on the command line
+   * reach the checker as the same thing (L3, SR-SURFACE-PARITY).
+   *
+   * Empty means every page is bound the way the Pages List says — by its
+   * identifying text — which is the right default and stays the default.
+   */
+  pageMap: Record<number, number>;
+  /** Whether the pairing panel is open. */
+  mapOpen: boolean;
+  setMapOpen: (open: boolean) => void;
+  /**
+   * Take a new mapping and check again.
+   *
+   * Re-running is the point — a pairing that does not change the report has
+   * told nobody anything — and it is done **on apply** rather than on each
+   * click, because every bound page is rendered and measured and nobody wants
+   * that between two clicks of a draft.
+   */
+  applyPageMap: (map: Record<number, number>) => Promise<void>;
+
   loadPdfFile: (file: File) => Promise<void>;
   loadSpecFile: (file: File) => Promise<void>;
   /** The draft workbook's bytes, for the download the tab offers. */
@@ -172,6 +198,8 @@ export const useSpecStore = create<SpecState>((set, get) => ({
   mode: 'all',
   targetPdfPage: 1,
   targetSpecPage: 1,
+  pageMap: {},
+  mapOpen: false,
 
   setMode(m) {
     // Changing what gets checked invalidates the previous result.
@@ -379,18 +407,29 @@ export const useSpecStore = create<SpecState>((set, get) => ({
   },
 
   clearPdf() {
-    set({ pdfDoc: null, pdfName: null, pdfSha256: null, pdfPageCount: 0, errorPdf: null, report: null, currentPage: 0 });
+    // The pairing is dropped with the file. It names PDF page numbers, and
+    // the next PDF's page 5 is not this one's — a pairing that outlives the
+    // document it was made against is a wrong answer kept quietly.
+    set({
+      pdfDoc: null, pdfName: null, pdfSha256: null, pdfPageCount: 0, errorPdf: null,
+      report: null, currentPage: 0, pageMap: {}, mapOpen: false,
+    });
   },
   clearSpec() {
     set({
       spec: null, specName: null, errorSpec: null, report: null, currentPage: 0,
       extraction: null, compiled: null, workbookBytes: null, validation: null,
         legacyDraft: null, legacyCounts: null,
+      // And dropped with the workbook, for the mirror of the reason above:
+      // it names spec pages, which the next workbook numbers its own way.
+      pageMap: {}, mapOpen: false,
     });
   },
 
   async run() {
-    const { pdfDoc, spec, mode, targetPdfPage, targetSpecPage, compiled, pdfName, pdfSha256 } = get();
+    const {
+      pdfDoc, spec, mode, targetPdfPage, targetSpecPage, compiled, pdfName, pdfSha256, pageMap,
+    } = get();
     if (!pdfDoc || !spec || get().running) return;
 
     const single = mode === 'single';
@@ -405,6 +444,7 @@ export const useSpecStore = create<SpecState>((set, get) => ({
         pdfSha256,
         specPageIndex: single ? targetSpecPage : undefined,
         pdfPageOverride: single ? targetPdfPage : undefined,
+        ...(Object.keys(pageMap).length ? { pageMap } : {}),
       });
       set({ report, running: false, progress: null, currentPage: 0 });
     } catch (err) {
@@ -415,6 +455,20 @@ export const useSpecStore = create<SpecState>((set, get) => ({
   setPage(i) {
     const total = get().report?.pages.length ?? 0;
     set({ currentPage: Math.max(0, Math.min(i, Math.max(0, total - 1))) });
+  },
+
+  setMapOpen(open) { set({ mapOpen: open }); },
+
+  async applyPageMap(map) {
+    // Only the pairs somebody actually set are kept: a pair that says what
+    // the binder would have done anyway is not an override, and leaving it in
+    // would make the report claim a hand pairing that nobody made.
+    const kept: Record<number, number> = {};
+    for (const [spec, pdf] of Object.entries(map)) {
+      if (Number.isFinite(pdf) && pdf > 0) kept[Number(spec)] = pdf;
+    }
+    set({ pageMap: kept, mapOpen: false });
+    if (get().pdfDoc && get().spec) await get().run();
   },
 
   async loadExample() {

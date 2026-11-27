@@ -133,6 +133,84 @@ function main0() {
     warnings(extra.findings).some((w) => (w as { pdfPage?: number }).pdfPage === 2),
     (extra.findings[0] as { message: string } | undefined)?.message);
 
+  // Siddharth, 2026-11-27: one warning for all of them, not one each. A
+  // long spec-less tail used to open the report with a wall of identical
+  // warnings and bury everything that was actually about the spec.
+  const tail = bindPages(
+    ['Fleet Operations Review', 'Fleet Highlights', 'Appendix A', 'Appendix B', 'Appendix C'],
+    [COVER, HIGHLIGHTS],
+  );
+  const tailWarnings = warnings(tail.findings) as { pdfPage?: number; message: string }[];
+  check('a spec-less tail is ONE warning, not one per page', tailWarnings.length === 1,
+    `${tailWarnings.length} warning(s)`);
+  check('it says how many and names them as a range',
+    /3 PDF pages/.test(tailWarnings[0]?.message ?? '')
+    && /3–5/.test(tailWarnings[0]?.message ?? ''),
+    tailWarnings[0]?.message);
+  check('and it still points at the first of them, so it navigates',
+    tailWarnings[0]?.pdfPage === 3);
+
+  console.log('\n  decision 2a — paired by hand (W-55)\n');
+
+  // The document is right and the text has moved on: the cover was reworded,
+  // so nothing finds it. The person pairs sheet 1 with PDF page 1 by hand.
+  const RENAMED = ['Annual Fleet Review 2027', 'Fleet Highlights'];
+  const lost = bindPages(RENAMED, [COVER, HIGHLIGHTS]);
+  check('without a pairing the renamed cover is a Required page that is missing',
+    errors(lost.findings).length === 1
+    && lost.bindings.find((b) => b.specPage.name === 'Cover')?.pdfPage === null);
+
+  const byHand = bindPages(RENAMED, [COVER, HIGHLIGHTS], { 1: 1 });
+  const cover = byHand.bindings.find((b) => b.specPage.name === 'Cover');
+  check('a hand pairing binds the page the matcher could not find',
+    cover?.pdfPage === 1, `page ${cover?.pdfPage}`);
+  check('and the error it was raising is gone', errors(byHand.findings).length === 0,
+    errors(byHand.findings).map((e) => (e as { message: string }).message).join(' | '));
+  check('and it says in the report that the pairing was made by hand',
+    notes(byHand.findings).some((n) => /by hand/.test((n as { message: string }).message)),
+    (notes(byHand.findings)[0] as { message: string } | undefined)?.message);
+  // The point of reading the map inside the binder rather than patching the
+  // result afterwards: the PDF page is claimed, so it is not ALSO reported as
+  // a page nothing covers.
+  check('the paired PDF page is no longer \u201cnot in the Pages List\u201d',
+    !warnings(byHand.findings).some((w) => /not in the Pages List/.test((w as { message: string }).message)),
+    `${warnings(byHand.findings).length} warning(s)`);
+
+  // A pairing cannot be stolen: text matching runs after the claim.
+  const stolen = bindPages(
+    ['Fleet Highlights', 'Fleet Highlights'],
+    // Both pages say the same thing, and the map names the second one. A map
+    // keyed by spec page number cannot distinguish two sheets that claim the
+    // same Pages List position, so they have to differ — as they do in any
+    // real workbook.
+    [HIGHLIGHTS, page(1, 'Second highlights', 'required', 'Fleet Highlights')],
+    { 1: 1 },
+  );
+  check('a page promised by hand is not taken by another page\u2019s text',
+    stolen.bindings.find((b) => b.specPage.name === 'Second highlights')?.pdfPage === 1
+    && stolen.bindings.find((b) => b.specPage.name === 'Fleet highlights')?.pdfPage === 2);
+
+  const past = bindPages(RENAMED, [COVER, HIGHLIGHTS], { 1: 9 });
+  check('pairing with a page the PDF does not have is an error, not a silent miss',
+    errors(past.findings).length === 1
+    && /has 2 pages/.test((errors(past.findings)[0] as { message: string }).message),
+    (errors(past.findings)[0] as { message: string } | undefined)?.message);
+
+  // A variant group asks "exactly one of these" — a question the person has
+  // just answered, so it is not asked again.
+  const VA = page(1, 'Variant A', 'required', 'Fleet Operations Review', { variantGroup: 'cover' });
+  const VB = page(2, 'Variant B', 'required', 'Annual Fleet Review', { variantGroup: 'cover' });
+  const bothIn = bindPages(['Fleet Operations Review', 'Annual Fleet Review'], [VA, VB]);
+  check('a variant group with two matches is an error on its own',
+    errors(bothIn.findings).length === 1);
+  const pickedOne = bindPages(
+    ['Fleet Operations Review', 'Annual Fleet Review'], [VA, VB], { 2: 2 },
+  );
+  check('and a hand pairing settles it instead of arguing with it',
+    errors(pickedOne.findings).length === 0
+    && pickedOne.bindings.find((b) => b.specPage.name === 'Variant B')?.pdfPage === 2
+    && notes(pickedOne.findings).some((n) => /paired by hand/.test((n as { message: string }).message)));
+
   console.log('\n  decision 3 — repeats\n');
 
   const DETAIL = page(2, 'Vehicle detail', 'required', 'Vehicle Detail', { repeats: { min: 1, max: null } });

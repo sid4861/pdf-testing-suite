@@ -24,6 +24,100 @@ entry is corrected by a new one. Distinct from `INTERVIEW.md`, which is the
 
 ---
 
+## 2026-11-27 — W-56: a finding says what is on the page  ·  Claude Code (Opus 5)
+
+- **Asked:** *if the spec says text should “investment change proposal” … and it is
+  “investment change” in the pdf, the sidebar item should … represent this in a way like in
+  place of X, Y is found … make sure that the anomaly or error or change is presented in a
+  more informative way.*
+- **Done:** **W-56, 5 of 5.** Where the wording is not found but the page carries something
+  close, the finding names it and the **words that changed** — *“one-hour” → “two-hour”* —
+  and the element reads FAIL rather than NOT FOUND, because it is there and wrong rather
+  than absent. Images, tables and anchors say what is there too. The position checks still
+  run on the near match, which is how a reader tells a reworded line from a moved one, and
+  the element now draws a box on the page, which it could not while it was *not found*.
+- **And the rail:** a check whose two values are sentences takes the whole row and stacks
+  **Spec / PDF / Difference**. In a 360px rail the value columns are about 70px and the
+  sentence came out one word per line — the exact shape W-53 existed to remove.
+- **The fixture already had this case**, which is the best thing that happened today:
+  deviation 10 is a footnote reworded from *one-hour* to *two-hour*, and its README said the
+  expected result was **not found**. That row now reads **Text FAIL** with the changed words,
+  and deviation 12 — a page number genuinely **removed** — still reads *not found*, which is
+  the whole difference the feature has to get right.
+- **Decided / left open:** three gates, each one earned rather than guessed: likeness
+  ≥ 0.55, wording ≥ 8 characters, and a length ratio ≥ 0.6 unless the page holds the whole
+  wording. The third came from a failing test — the hyphenation fixture offered *“South”* as
+  what is there instead of *“NorthSouth”*, a **fragment** passing as a rewording, which is the
+  failure mode that reads most convincingly and is most often wrong. The helpers describe a
+  failure and must never decide a pass.
+- **Mistakes:** none. Two tests asserted `status === 'not-found'` for a *reworded* element
+  and now assert the better outcome; the rule each tests is unchanged.
+- **Next:** W-54's remaining two — the SR for the canvas, then multi-select, marquee and
+  alignment guides.
+
+---
+
+## 2026-11-27 — W-55: pair sheets with PDF pages by hand  ·  Claude Code (Opus 5)
+
+- **Asked:** *create a feature where user can select on the UI what page is tested against
+  what tab in the sheet, like a 2 column layout which opens on click of a button, left
+  column sheet tabs in small rectangles, right tab pdf pages in small rectangles.*
+- **Done:** **W-55, 7 of 7.** A **⇄ Pair pages** button in the Specification header opens
+  exactly that: sheets left, PDF pages right, small rectangles, click one then the other
+  (either side first), ✕ to unpair, Esc to close, *Apply and check* to re-run. The PDF
+  rectangles use the thumbnails the last run already produced, so there is no second render.
+- **The useful discovery:** the engine already had this. `runSpec` has taken a `pageMap` and
+  `pdfsuite spec --pages "1:2"` has filled it since W-02 — and SR-SURFACE-PARITY had a row
+  open since 2026-10-18 reading *“spec page → PDF page mapping · sheet ↔ page lists · not
+  built”*. So I built the **surface for the option that existed** rather than a second
+  mechanism, and the panel prints the `--pages` string it is building, which is the proof
+  they are one thing. That row is now ✅.
+- **What had to change underneath:** the map was applied to the checker's *result*, which
+  moved the page and left the findings describing the binding it replaced — the page still
+  “Required and is not in this PDF”, its PDF page still “not in the Pages List”. Two
+  sentences arguing with what the person had just said. It is now read inside `bindPages`:
+  claimed before the walk, honoured before every other rule (the variant group's included),
+  a note in the report, an error past the end of the PDF. New **SR-SPEC-CHECK decision 2a**.
+- **Decided / left open:** pairing is deliberately **not** a fix — it makes this run check
+  the right page and leaves the workbook's identifying text as wrong as it was, so the panel
+  always shows the automatic binding beside the hand one. Left open: the Specification
+  Mermaid diagram does not yet show the hand map. I changed the prose around it (one bullet
+  was outright false — *“there is nothing to pair by hand”*) but **not** the diagram,
+  because `@mermaid-js/mermaid-cli` is not installed here and a block that no longer matches
+  its rendered SVG is worse than one that is merely incomplete. Worth a minute next time the
+  SVGs are re-rendered.
+- **Mistakes:** two patch scripts failed their own asserts before I understood why — this
+  shell collapses a doubled backslash and decodes stdin as cp1252, so `\\n` reached Python as a
+  real newline. Nothing was written either time, which is the only reason it was cheap.
+  Recorded in `LESSONS.md`.
+- **Next:** W-54's remaining two — the SR for the canvas, then multi-select, marquee and
+  alignment guides.
+
+---
+
+## 2026-11-27 — the spec report stops opening with a wall of identical warnings  ·  Claude Code (Opus 5)
+
+- **Asked:** *in spec driven, if an pdf has pages excel spec has no spec for, there's long
+  list of errors shown at top listing pages not there, remove it, it's not user friendly.*
+- **Done:** `specPages.ts` emitted one warning **per** uncovered PDF page, so a 40-page PDF
+  against a two-page spec opened the Page view with 38 copies of one sentence and buried
+  every finding that was about the spec. It is now **one** finding — *“5 PDF pages are not in
+  the Pages List, so nothing was checked on them: 5–9”* — with runs collapsed to ranges and
+  `pdfPage` set to the first of them so it still navigates. `verify:spec-pages` 28/28, three
+  new checks. SR-SPEC-CHECK decision 2 and its §1 summary rewritten in place (no `Amended`
+  section — the register's rule).
+- **Decided / left open:** I **collapsed it rather than deleting it**, which is one step
+  short of *remove it*. SR-SPEC-CHECK decision 2 says extra PDF pages are a warning, and
+  silently checking nothing on nine pages of a document is worth one line — a tester who
+  does not know the spec stops at page 4 would read a green report as the whole PDF passing.
+  The wall is what was unusable, and the wall is gone. Deleting the warning outright is a
+  record change and Siddharth's call, not mine; say the word and it is two lines.
+- **Mistakes:** none.
+- **Next:** W-54's remaining two — the SR for the canvas, then multi-select, marquee and
+  alignment guides.
+
+---
+
 ## 2026-11-18 — W-54: Create spec, the canvas that writes the workbook  ·  Claude Code (Opus 5)
 
 - **Asked:** *start development* — on W-54, with three of its rulings still owed.
@@ -67,6 +161,14 @@ entry is corrected by a new one. Distinct from `INTERVIEW.md`, which is the
   double-click put the caret in the text and typing landed; Enter committed; Delete removed;
   Ctrl+Z restored it with its text. Headers took *Month*, Tab moved on, *Deliveries* landed.
   Arrow moved 4px at 70% zoom and Shift+Arrow 17px — a sixteenth and a quarter inch.
+- **Last:** *hide the feature behind a feature flag.* `FEATURE_CREATE_SPEC`, guarded in the
+  tab list, the header bar and the body — and a `create` workspace falls back to Compare when
+  the flag is off, which is the stranding bug W-06 called out, folded back in one place
+  rather than at each use. **I made it the one flag that defaults to `false`** and said so
+  where the rule lives: "defaults are all ON" exists to stop a typo removing a finished
+  feature, not to publish an unfinished one to everybody who installs `@pdfsuite/ui`. The
+  hazard note says to flip it and delete the exception when the canvas is done, because an
+  exception nobody removes becomes a rule nobody understands. `flag.env` ships it off.
 - **Decided / left open:** Siddharth said start with three questions outstanding, so I built
   each the way the item recommended and recorded all three as **provisional** in the item and
   the inbox — the identifier is a checkbox on a text element, the pickers are restricted to

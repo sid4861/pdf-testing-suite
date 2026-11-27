@@ -204,6 +204,18 @@ nothing is reconstructed here after the fact. The state they left:
 - **Next:** **W-32** (`@pdfsuite/spec`, now unblocked by W-29) — which is also what lets
   `spec` join discovery — or **W-28** (`pdfsuite inspect`).
 
+*2026-11-27.* Since the lines above: **W-48**, **W-53** (the Specification tab laid out
+like Compare), **W-54** (**Create spec**, 8 of 10, behind `FEATURE_CREATE_SPEC`, off) and
+**W-55** (**Pair pages** — sheet tabs beside PDF pages, click one then the other). Two
+things worth carrying forward from the last of those. First, **look for the option before
+building the surface**: `runSpec` had taken a `pageMap` since W-02 and `pdfsuite spec
+--pages` had filled it, so the UI was a panel over an existing mechanism rather than a
+second one — SR-SURFACE-PARITY had even named the gap and nobody had read the row. Second,
+**a decision that overrides the engine belongs in the engine's decision, not after it**:
+the map used to be applied to the checker's result, which left every finding describing
+the binding it had replaced. Everything through W-46 is committed as `c3216aa`; W-52, W-06,
+W-48, W-53, W-54 and W-55 sit on top, **uncommitted**.
+
 `docs/ARCHITECTURE.md` and its SVGs were first landed on branch
 `architecture-diagrams-records`, PR #3, stacked on PR #2. The 2026-10-14→16 spec work and W-03
 are committed on branch `spec-driven-comparison`, not pushed.

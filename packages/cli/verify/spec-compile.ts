@@ -114,7 +114,11 @@ async function main() {
   check('6 · summary line spacing', hit(/Summary/i, /line spacing/i));
   check('7 · depot map height', hit(/Depot map/i, /height/i));
   check('9 · regional table rows', hit(/Regional table/i, /rows/i));
-  check('10 · footnote wording', found.some((e) => /Footnote/i.test(e.label) && e.status === 'not-found'));
+  // Reworded, not removed: since W-56 the footnote fails on Text and the
+  // finding carries the words that changed (W-04 fixture row 10).
+  check('10 · footnote wording', found.some((e) => /Footnote/i.test(e.label)
+    && e.status === 'fail'
+    && e.checks.some((c) => c.name === 'Text' && !c.pass && /two-hour/.test(c.actual))));
   check('11 · fuel graph top', hit(/Fuel chart/i, /top/i));
   check('the matching PDF and this one do not agree', found.length > failing.length);
 

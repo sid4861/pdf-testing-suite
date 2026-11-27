@@ -7,7 +7,7 @@ description: "How the checker binds pages, reads the PDF, compares each assertio
 status: accepted
 date: 2026-10-16
 feature: spec check — a PDF against spec JSON
-owns: [packages/spec/src/specCheck.ts, packages/spec/src/specOutputs.ts, packages/spec/src/specStore.ts, packages/spec/src/SpecTestView.tsx, packages/spec/src/SpecExportMenu.tsx, public/samples/spec-sample.json, public/samples/spec-sample.pdf, public/samples/report-spec-with-errors.xlsx, public/samples/report-with-deviations.pdf]
+owns: [packages/spec/src/specCheck.ts, packages/spec/src/specOutputs.ts, packages/spec/src/specStore.ts, packages/spec/src/SpecTestView.tsx, packages/spec/src/PageMapPanel.tsx, packages/spec/src/SpecExportMenu.tsx, public/samples/spec-sample.json, public/samples/spec-sample.pdf, public/samples/report-spec-with-errors.xlsx, public/samples/report-with-deviations.pdf]
 laws: [L0]
 timestamp: 2026-10-16T11:30:00+05:30
 content_sha: ""
@@ -22,9 +22,20 @@ ratifies: W-02
 assertion, whether the PDF matches.** It finds each page, measures what is on it, and
 compares. Every finding names the Excel cell it came from.
 
+**Pages are found by their own text, and can be paired by hand when that fails.** The
+Pages List says what identifies each page, so a page that moves is still checked. When the
+document is right and the text has changed, the tab's **Pair pages** panel — sheets on the
+left, PDF pages on the right — says which is which, and writes exactly what the CLI's
+`--pages` writes.
+
+**A finding names what is there.** Where the PDF says *“two-hour window”* and the spec
+said *“one-hour window”*, the report says exactly that and marks the words that changed,
+rather than reporting the line as missing.
+
 **Problems are flagged, not hidden, and rarely stop the run.** Wrong page order or extra
-pages are warnings; a missing **Required** page is an error. Anything the checker cannot
-verify lands in **coverage**, never as a silent pass.
+pages are warnings — extra pages as one line naming them all, not one line each; a missing
+**Required** page is an error. Anything the checker cannot verify lands in **coverage**,
+never as a silent pass.
 
 ```mermaid
 flowchart LR
@@ -71,7 +82,24 @@ HTML export inserts `units` unescaped; images inside Form XObjects are mis-place
    is an error.
 2. **Pages are identified by their identifying text and expected in Pages List order.** A
    page out of order is still compared and raises a **warning**. Extra PDF pages are a
-   **warning** (uncovered). A **Required** page missing from the PDF is an **error**.
+   **warning** (uncovered), **said once for all of them**, counted and named as ranges — a
+   nine-page PDF against a four-page spec reports *“5 PDF pages are not in the Pages List
+   … 5–9”*, not five copies of one sentence, because a wall of identical warnings buries
+   every finding that is actually about the spec (Siddharth, 2026-11-27). A **Required**
+   page missing from the PDF is an **error**.
+2a. **A sheet may be paired with a PDF page by hand, and the pairing wins.** Identifying
+   text stays the default and the better answer — it survives a page being added or
+   dropped — so this is for the document that is right while its text has moved on: a
+   heading reworded, a cover regenerated, a title translated. One mapping, **spec page
+   → PDF page**, reaches the checker identically from both surfaces: the tab's pairing
+   panel and `pdfsuite spec --pages "1:2"` fill the same `runSpec` option, so a pairing
+   worked out by eye can be pasted into a script (L3). It is read **inside the binder**,
+   never applied to its result afterwards — a paired PDF page is claimed before text
+   matching runs, so nothing else takes it, it is not also reported as a page nothing
+   covers, and no finding argues with the pairing the person just made. Each pairing is a
+   **note**; a pairing past the end of the PDF is an **error**; and a variant group with a
+   paired member is not also checked for matching exactly one variant, because that is the
+   question the pairing answered.
 3. **A repeating page** must repeat within its Repeats range (blank = at least once). **A
    table marked as continuing** onto the next page needs no header there.
 
@@ -108,6 +136,18 @@ HTML export inserts `units` unescaped; images inside Form XObjects are mis-place
     cell (SR-SPEC-INTAKE decision 7a); a row with no unit never reaches the checker.
 12. **Every result carries its source cell.** A finding states expected (from the
     workbook), actual (from the PDF), the delta and the cell.
+12a. **A finding says what the page holds, not only that the spec's wording is absent.**
+    *Not found* is the least useful true thing a checker can say: it sends the reader to
+    the PDF to learn what the tool already knows. Where nothing matches but the page
+    carries something close enough to be the same element reworded, the finding names it
+    — expected, actual, and **the words that changed** (*“one-hour” → “two-hour”*) — and
+    the element reads as **fail**, not *not found*, because it is there and wrong rather
+    than absent. The same for an image (what the page has instead), a table (how many
+    rows are in that area and where the nearest are) and an anchor (the nearest text to
+    the label). The likeness test is deliberately **conservative**: short wording is
+    never guessed at, and a line markedly shorter than what was asked for is a fragment,
+    not a rewording — an element that was *deleted* must still read as deleted
+    (Siddharth, 2026-11-27).
 13. **Coverage is part of the result.** Every spec row ends as checked, noted,
     unverifiable or excluded, with its cell; the report header reads "N of M rows checked".
     Nothing passes silently.

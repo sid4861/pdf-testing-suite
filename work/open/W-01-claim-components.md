@@ -5,7 +5,7 @@ description: "Opened at work-system setup so no component is unowned: every prod
 item: W-01
 filed: 2026-10-13
 filed_by: Arpit
-updated: 2026-11-05
+updated: 2026-11-27
 updated_by: Siddharth
 ball: agent
 ---
@@ -60,7 +60,7 @@ the docs.
 | 1 · app | records for `src/` (and `index.html`, `vite.config.ts`, `tsconfig*`, `package*.json`, `flag.env`), split where decisions differ (e.g. feature flags, annotations, ignore-difference). **Spec paths claimed 2026-11-05 (W-04 DoD 7):** the fourteen files W-02 and W-04 added are in the Ownership table — intake, template, values, compile, validate, legacy, draft and outputs to SR-SPEC-INTAKE; pages, fonts, colour and the fix-list to SR-SPEC-CHECK; the three run files to SR-REPORT-JSON, SR-REPORT-HTML and SR-MANIFEST. `sheetRead.ts` and `sheetSpec.ts` were **deleted** (they violated SR-SPEC-INTAKE decision 8) and `specExport.ts` with them. Still unclaimed in that folder (now `packages/spec/`, W-32): `engine.ts`, `index.ts`, `cli/`, `spec.css`, `README.md` — `pdfjs.ts` was deleted with W-32. Also new on `main`: `pagePairs.ts`, `PagePairing.tsx`, `regionStore.ts`, `DataRegionLayer.tsx` | ⏳ |
 | 2 · CLIs | SR-CLI (accepted 2026-10-18) claims `packages/cli/` — W-09 DoD 1; `cli-py/` was removed by W-03 on 2026-10-16 (SR-STACK-TYPESCRIPT) | ⏳ |
 | 3 · static | records for `public/` and `tools/` (`public/samples/spec-sample.*` done 2026-10-16; the spec sample now lives in `work/samples/excel-spec-template-v2/`, owned by SR-SPEC-INTAKE) | ⏳ |
-| 4 · docs | `README.md`, `spec-standard.md` (done: SR-SPEC-INTAKE), `comparison.md`, `presentation-script.md`, `docs/ARCHITECTURE.md`, `docs/architecture/` owned by the record they describe, or a docs record | ⏳ |
+| 4 · docs | `README.md`, `spec-standard.md` (done: SR-SPEC-INTAKE), `comparison.md`, `presentation-script.md`, `docs/ARCHITECTURE.md`, `docs/architecture/` owned by the record they describe, or a docs record. **2026-11-27 (W-55):** the Specification section said *“there is nothing to pair by hand”*, which stopped being true — corrected, and a bullet added for the **Pair pages** panel. Its **Mermaid block was deliberately not redrawn**: `@mermaid-js/mermaid-cli` is not installed on this machine, and a block that no longer matches its rendered SVG is worse than one that is merely incomplete. One minute's work next time the SVGs are re-rendered. Until this row closes, every such edit lands here rather than in a record | ⏳ |
 | 5 · strays | `.tmp-old-block.txt`, `.gitignore`, `.claude/launch.json` owned or removed (a removal is Siddharth's or Arpit's call) | ⏳ |
 | 6 · table | no `W-01` left in the Ownership table; each record's `owns:` matches it | ⏳ |
 

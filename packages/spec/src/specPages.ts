@@ -58,13 +58,69 @@ export function hasPagesList(pages: SpecPage[]): boolean {
  * forward: a page is looked for at or after the cursor, because the Pages List
  * states an order and finding page 2 before page 1 is itself a finding.
  */
-export function bindPages(pageTexts: string[], pages: SpecPage[]): BindResult {
+export function bindPages(
+  pageTexts: string[],
+  pages: SpecPage[],
+  /**
+   * Spec page number → PDF page number, set by hand (decision 2a).
+   *
+   * The same shape the CLI's `--pages "1:2"` parses, because it is the same
+   * option: one mapping, two surfaces.
+   */
+  pageMap: Record<number, number> = {},
+): BindResult {
   const texts = pageTexts.map(normalizePageText);
   const bindings: PageBinding[] = [];
   const findings: PageFinding[] = [];
   const taken = new Set<number>();
 
   let cursor = 0; // 0-based index of the first PDF page not yet accounted for
+
+  /**
+   * The pages somebody has paired by hand, as spec-page index → 1-based PDF
+   * page.
+   *
+   * The map is read here rather than applied to the result afterwards, which
+   * is where it used to live. Applied afterwards it moved the page and left
+   * the *findings* describing the binding it replaced — the page still
+   * “Required and not in this PDF”, the PDF page it was pointed at still
+   * “not in the Pages List”. Two sentences contradicting the thing the
+   * person had just told the tool.
+   */
+  const byHand = new Map<number, number>();
+  pages.forEach((p, i) => {
+    const at = pageMap[p.page];
+    if (at != null) byHand.set(i, at);
+  });
+  // Claimed before the walk starts, so text matching cannot take a page that
+  // has been promised to a sheet by hand.
+  for (const at of byHand.values()) {
+    if (at >= 1 && at <= texts.length) taken.add(at - 1);
+  }
+
+  /** Bind one page where the person said it is, and say so. */
+  const bindByHand = (index: number, page: SpecPage, at: number) => {
+    const name = page.name ?? `Page ${page.page}`;
+    const inRange = at >= 1 && at <= texts.length;
+    bindings.push({
+      index, specPage: page, pdfPage: inRange ? at : null,
+      how: inRange ? 'declared' : 'missing', occurrence: 1,
+    });
+    if (!inRange) {
+      findings.push({
+        severity: 'error', specPage: page.page, specName: page.name,
+        message: `${name} is paired with PDF page ${at} by hand, and this PDF has ` +
+          `${texts.length} page${texts.length === 1 ? '' : 's'}.`,
+      });
+      return;
+    }
+    cursor = Math.max(cursor, at);
+    findings.push({
+      severity: 'note', pdfPage: at, specPage: page.page, specName: page.name,
+      message: `${name} is checked against PDF page ${at} because that pairing was set ` +
+        'by hand, not found by its identifying text.',
+    });
+  };
 
   /** The first PDF page at or after `from` whose text says this, else null. */
   const findFrom = (identifying: string, from: number): number | null => {
@@ -116,6 +172,37 @@ export function bindPages(pageTexts: string[], pages: SpecPage[]): BindResult {
   for (let index = 0; index < pages.length; index++) {
     if (handled.has(index)) continue;
     const page = pages[index];
+
+    // ── paired by hand (decision 2a) ──
+    //
+    // Before every rule below it, including the variant group's. A person who
+    // has pointed a sheet at a page has answered the question those rules
+    // exist to answer, and a rule that argues with the answer is not a rule,
+    // it is a second opinion nobody asked for.
+    const groupByHand = page.variantGroup
+      && (groups.get(page.variantGroup) ?? []).some((i) => byHand.has(i));
+    if (groupByHand) {
+      const members = groups.get(page.variantGroup!)!;
+      members.forEach((i) => handled.add(i));
+      for (const i of members) {
+        const at = byHand.get(i);
+        if (at == null) {
+          bindings.push({ index: i, specPage: pages[i], pdfPage: null, how: 'missing', occurrence: 1 });
+        } else {
+          bindByHand(i, pages[i], at);
+        }
+      }
+      findings.push({
+        severity: 'note', specPage: page.page,
+        message: `Variant group “${page.variantGroup}” was paired by hand, so it is not ` +
+          'also checked for matching exactly one variant.',
+      });
+      continue;
+    }
+    if (byHand.has(index)) {
+      bindByHand(index, page, byHand.get(index)!);
+      continue;
+    }
 
     // ── a variant group (decision 1) ──
     if (page.variantGroup) {
@@ -235,16 +322,52 @@ export function bindPages(pageTexts: string[], pages: SpecPage[]): BindResult {
   }
 
   // ── PDF pages nothing covers (decision 2) ──
+  //
+  // **One finding for all of them, not one each** (Siddharth, 2026-11-27:
+  // *"there's long list of errors shown at top listing pages not there,
+  // remove it, it's not user friendly"*). A 40-page PDF checked against a
+  // two-page spec used to open with 38 warnings saying the same thing, which
+  // buried the findings that were about the spec. Decision 2 still gets its
+  // warning — extra PDF pages are uncovered and that is worth saying once —
+  // and it still carries `pdfPage`, so it still navigates to the first of
+  // them.
+  const uncovered: number[] = [];
   for (let i = 0; i < texts.length; i++) {
-    if (taken.has(i)) continue;
+    if (!taken.has(i)) uncovered.push(i + 1);
+  }
+  if (uncovered.length === 1) {
     findings.push({
-      severity: 'warning', pdfPage: i + 1,
-      message: `PDF page ${i + 1} is not in the Pages List, so nothing was checked on it.`,
+      severity: 'warning', pdfPage: uncovered[0],
+      message: `PDF page ${uncovered[0]} is not in the Pages List, so nothing was checked on it.`,
+    });
+  } else if (uncovered.length > 1) {
+    findings.push({
+      severity: 'warning', pdfPage: uncovered[0],
+      message: `${uncovered.length} PDF pages are not in the Pages List, so nothing was ` +
+        `checked on them: ${pageRanges(uncovered)}.`,
     });
   }
 
   bindings.sort((a, b) => (a.pdfPage ?? Infinity) - (b.pdfPage ?? Infinity) || a.index - b.index);
   return { bindings, findings };
+}
+
+/**
+ * `[4, 5, 6, 9]` as `4–6, 9` — a list of pages somebody can read.
+ *
+ * Runs are collapsed because the common case is a contiguous block (a
+ * spec covers the front of a document and the rest is appendix), and
+ * “12–36” says that where twenty-five numbers do not.
+ */
+function pageRanges(pages: number[]): string {
+  const parts: string[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    const start = pages[i];
+    while (i + 1 < pages.length && pages[i + 1] === pages[i] + 1) i++;
+    const end = pages[i];
+    parts.push(start === end ? `${start}` : end === start + 1 ? `${start}, ${end}` : `${start}–${end}`);
+  }
+  return parts.join(', ');
 }
 
 function absentNumbered(findings: PageFinding[], page: SpecPage) {

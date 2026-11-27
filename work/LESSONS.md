@@ -11,6 +11,14 @@ named here only as the failure that produced it. A lesson whose remedy is
 
 ---
 
+## 2026-11-27 — this shell eats one backslash before Python sees the script
+
+A patch script heredoc'd into `python -` had its anchor silently fail twice. The anchor contained \\`n` — meant as the two characters a TypeScript source file holds — and Python received a real newline instead: **the doubled backslash had been collapsed to one** somewhere between the tool call and Python's stdin, which also decodes as cp1252, so a literal em dash arrives mangled too.
+
+Two habits, both cheap: write every non-ASCII character as a `\uXXXX` escape, and never put a backslash in a patch string — compose it as `chr(92)` or a `[[BS]]` placeholder substituted at the end. The failure is loud (an assert) rather than silent, which is the only reason this cost minutes instead of a wrong file.
+
+---
+
 
 
 

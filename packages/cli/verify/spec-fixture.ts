@@ -64,7 +64,9 @@ const TABLE: Expected[] = [
   { n: 8, page: 3, element: /Deliveries graph|series/i, check: null, undetectable: true,
     why: 'graph series colours — Check? = Note rows, so they sit in coverage' },
   { n: 9, page: 3, element: /Regional table/i, check: 'Rows' },
-  { n: 10, page: 3, element: /Footnote/i, check: null },
+  // Reworded, not removed — so since W-56 it fails on Text and the finding
+  // names the words that changed, instead of reporting the line absent.
+  { n: 10, page: 3, element: /Footnote/i, check: 'Text' },
   { n: 11, page: 4, element: /Fuel (graph|chart)/i, check: 'Top' },
   { n: 12, page: 4, element: /Page number/i, check: null },
 ];
@@ -124,6 +126,19 @@ async function main() {
       failed.includes(row.check),
       failed.length ? `failed: ${failed.join(', ')}` : 'nothing failed');
   }
+
+  // W-56 — the finding has to say what the page holds, not only that the
+  // spec's wording is absent. This is the row the feature exists for.
+  const footnote = elementsOf(bad, 3).find((e) => /Footnote/i.test(e.label));
+  const worded = footnote?.checks.find((c) => c.name === 'Text');
+  check('10. and it says what is there instead, with the words that changed',
+    footnote?.status === 'fail'
+    && /two-hour/.test(worded?.actual ?? '')
+    && /one-hour/.test(worded?.delta ?? '') && /two-hour/.test(worded?.delta ?? ''),
+    `${worded?.actual ?? 'no Text check'} — ${worded?.delta ?? ''}`);
+  check('12. a page number that was removed still reads as removed',
+    elementsOf(bad, 4).find((e) => /Page number/i.test(e.label))?.status === 'not-found',
+    'nothing on that page is like it, so there is nothing to name');
 
   console.log('');
   const detectable = TABLE.filter((r) => !r.undetectable).length;

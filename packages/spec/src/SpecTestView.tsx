@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSpecStore } from './specStore';
 import SpecUpload from './SpecUpload';
 import SheetView from './SheetView';
+import PageMapPanel from './PageMapPanel';
 import { resultMarks, validationMarks } from './sheetMarks';
 import type { Box, ElementResult, SpecPageResult } from './types';
 
@@ -14,6 +15,17 @@ const STATUS_LABEL: Record<ElementResult['status'], string> = {
   warning: 'WARNING',
   unverifiable: 'UNVERIFIABLE',
 };
+
+/**
+ * Does this check need the full width of the rail?
+ *
+ * Measurements — `0.75"` against `0.80"` — are four characters and read
+ * best in columns. Wording does not: the columns are about 70px in a closed
+ * rail, and a sentence there wraps to one word a line. The threshold is on
+ * the two values together, because it is the pair that has to be compared.
+ */
+const LONG = (c: { expected: string; actual: string }) =>
+  c.expected.length + c.actual.length > 44 || c.expected.length > 28 || c.actual.length > 28;
 
 const TYPE_ICON: Record<ElementResult['type'], string> = {
   text: '📝',
@@ -582,32 +594,63 @@ export default function SpecTestView() {
                       </tr>
                     </thead>
                     <tbody>
-                      {e.checks.map((c, i) => (
-                        <tr key={i} className={c.pass ? 'ok' : 'no'}>
-                          <td className="cn">
-                            <span className="ck" aria-hidden="true">{c.pass ? '✓' : '✗'}</span>
-                            {c.name}
-                          </td>
-                          <td className="ce">{c.expected}</td>
-                          <td className="ca">{c.actual}</td>
-                          <td className="cd">
-                            {c.delta ?? (c.pass ? '' : '—')}
-                            {c.note && <span className="check-note">{c.note}</span>}
-                          </td>
-                          <td className="cc">
-                            {c.cell && (
-                              <button
-                                type="button"
-                                className="cc-link"
-                                onClick={() => goToRef(c.cell!)}
-                                title={`Open ${c.cell} in the workbook`}
-                              >
-                                {c.cell}
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {e.checks.map((c, i) => {
+                        const cell = c.cell && (
+                          <button
+                            type="button"
+                            className="cc-link"
+                            onClick={() => goToRef(c.cell!)}
+                            title={`Open ${c.cell} in the workbook`}
+                          >
+                            {c.cell}
+                          </button>
+                        );
+                        // A measurement is four short words and belongs in
+                        // columns. A sentence does not: in a 360px rail the
+                        // Spec and PDF columns are ~70px, and a wording
+                        // difference came out as one word per line, which is
+                        // the shape the rail was redesigned to get rid of.
+                        // Long values get the full width instead, stacked, so
+                        // the two readings sit one under the other where the
+                        // eye can compare them.
+                        if (LONG(c)) {
+                          return (
+                            <tr key={i} className={`${c.pass ? 'ok' : 'no'} wide`}>
+                              <td colSpan={5}>
+                                <div className="cw-head">
+                                  <span className="ck" aria-hidden="true">{c.pass ? '✓' : '✗'}</span>
+                                  <b>{c.name}</b>
+                                  <span className="cw-cell">{cell}</span>
+                                </div>
+                                <div className="cw-line spec"><span className="cw-tag">Spec</span>{c.expected}</div>
+                                <div className="cw-line pdf"><span className="cw-tag">PDF</span>{c.actual}</div>
+                                {(c.delta || c.note) && (
+                                  <div className="cw-line diff">
+                                    <span className="cw-tag">Difference</span>
+                                    {c.delta}
+                                    {c.note && <span className="check-note">{c.note}</span>}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        }
+                        return (
+                          <tr key={i} className={c.pass ? 'ok' : 'no'}>
+                            <td className="cn">
+                              <span className="ck" aria-hidden="true">{c.pass ? '✓' : '✗'}</span>
+                              {c.name}
+                            </td>
+                            <td className="ce">{c.expected}</td>
+                            <td className="ca">{c.actual}</td>
+                            <td className="cd">
+                              {c.delta ?? (c.pass ? '' : '—')}
+                              {c.note && <span className="check-note">{c.note}</span>}
+                            </td>
+                            <td className="cc">{cell}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -618,6 +661,11 @@ export default function SpecTestView() {
           <div className="loading-center">Preparing…</div>
         )}
       </main>
+
+      {/* The sheet-to-page pairing (decision 2a). It is a dialog over the
+          whole tab rather than a third view, because it is a thing you do
+          and then leave, not a thing you read. */}
+      <PageMapPanel />
     </>
   );
 }

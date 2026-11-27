@@ -411,13 +411,14 @@ Code: `ExportMenu.tsx` · `ImportBundleButton.tsx` · [`packages/ui/src/services
 > and `sh scripts/check-packages.sh`.
 
 - **No golden PDF:** a spec lists each page's expected elements in inches, points or millimetres from the top-left ([`spec-standard.md`](../spec-standard.md)).
-- **The workbook is the input; the JSON is what it becomes.** An `.xlsx` is read in the browser as **Template v2** — Pages List, Settings, Lists, one sheet per page — and compiled to a spec in which every value names its sheet and cell. The Pages List says which sheet describes which page, so there is nothing to pair by hand.
+- **The workbook is the input; the JSON is what it becomes.** An `.xlsx` is read in the browser as **Template v2** — Pages List, Settings, Lists, one sheet per page — and compiled to a spec in which every value names its sheet and cell. The Pages List says which sheet describes which page, so nothing has to be paired by hand — and when the document is right but its text has changed, **Pair pages** says it anyway.
 - **The validation report comes before any PDF is opened** — three severities, each line with its cell, how many rows became checks, and every accepted assertion in plain words. An error on the file or the Pages List stops the run; an error on one element only removes that element.
 - **A legacy nested workbook is a migration input, never a spec.** It comes back as a **draft v2 workbook** with the inferred cells amber and the unreadable ones red, for a person to confirm. No guesswork reaches a result.
 - **Which PDF page is which is decided by the Pages List, not by counting.** Each page is found by its own identifying text; an Optional page that is absent is noted, a Conditional one is never a failure, a Required one is an error, a variant group must match exactly one, a page out of order is a warning and is still checked, and a repeating page is counted against its Repeats range.
 - **Each element is checked on its own,** with expected-vs-actual values, the **workbook cell** the expectation came from, and a box on the page. A limit of the reading — no text layer, an unnameable font, a single-line paragraph — is `unverifiable`, not a failure.
 - **A run writes three files** — `result.json`, `report.html`, `manifest.json` — from one builder each, so `pdfsuite spec` (**W-11**) emits the same bytes. `result.json` is the answer; the HTML and the exit code are derived from it.
 - **"One page" mode checks one spec page against any PDF page** — for a spec that says `"page": 1` and describes a page further in.
+- **Pairing by hand, when the text has moved on** (W-55): the header's **Pair pages** button opens two columns — sheet tabs on the left, PDF pages on the right — and a click on each says which is which. It fills `runSpec`'s `pageMap`, the same option `pdfsuite spec --pages "1:2"` fills, and `bindPages` reads it *before* matching, so nothing else takes a paired page and no finding argues with the pairing. Every pairing is a note in the report.
 - **The ruled target** — intake, check, three files, the same from the tab and `pdfsuite spec` — is drawn in [Part 4](#spec-driven-comparison-end-to-end).
 
 ```mermaid

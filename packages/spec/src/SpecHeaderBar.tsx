@@ -36,6 +36,9 @@ export default function SpecHeaderBar() {
   const progress = useSpecStore((s) => s.progress);
   const view = useSpecStore((s) => s.view);
   const setView = useSpecStore((s) => s.setView);
+  const setMapOpen = useSpecStore((s) => s.setMapOpen);
+  const pageMap = useSpecStore((s) => s.pageMap);
+  const paired = Object.keys(pageMap).length;
 
   if (!pdfDoc && !workbookBytes && !report) return null;
 
@@ -66,6 +69,19 @@ export default function SpecHeaderBar() {
             Workbook
           </button>
         </div>
+      )}
+      {/* Pairing needs both halves — a sheet to pair and pages to pair it
+          with — so the button appears only when both are loaded, rather
+          than sitting there dead. */}
+      {pdfDoc && spec && (
+        <button
+          className={`btn quiet sp-map-open ${paired ? 'on' : ''}`}
+          onClick={() => setMapOpen(true)}
+          title="Choose which sheet is checked against which PDF page"
+        >
+          ⇄ Pair pages
+          {paired > 0 && <span className="sp-map-badge">{paired}</span>}
+        </button>
       )}
       <div className="spacer" />
       {running && <span className="summary-chip scanning"><span className="spinner" style={{ width: 12, height: 12 }} /> Checking {progress ? `${progress.current}/${progress.total}` : '…'}</span>}

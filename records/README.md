@@ -177,7 +177,8 @@ directions.
 | `packages/spec/src/specLegacy.ts` | SR-SPEC-INTAKE | the legacy nested layout (decision 8) |
 | `packages/spec/src/specDraft.ts` | SR-SPEC-INTAKE | the draft v2 workbook it produces (decision 8) |
 | `packages/spec/src/specOutputs.ts` | SR-SPEC-INTAKE | the four downloads (decision 14) |
-| `packages/spec/src/specPages.ts` | SR-SPEC-CHECK | binding the Pages List to the PDF (decisions 1–3) |
+| `packages/spec/src/specPages.ts` | SR-SPEC-CHECK | binding the Pages List to the PDF (decisions 1–3, 2a) |
+| `packages/spec/src/PageMapPanel.tsx` | SR-SPEC-CHECK | pairing sheets with PDF pages by hand (decision 2a) |
 | `packages/spec/src/specFonts.ts` | SR-SPEC-CHECK | font names and weights (decision 7) |
 | `packages/spec/src/specColour.ts` | SR-SPEC-CHECK | colour by CIEDE2000 (decision 8) |
 | `packages/spec/src/specFixList.ts` | SR-SPEC-CHECK | the Markdown fix-list, a UI-only view (decision 15) |

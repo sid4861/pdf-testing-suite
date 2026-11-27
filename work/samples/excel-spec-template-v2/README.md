@@ -174,9 +174,9 @@ compiler to convert every edge to a distance from the top-left.
 | 7 | 2 | Depot map | height 2.4 in | 2.1 in | **Height FAIL** |
 | 8 | 3 | Deliveries graph | series 1 blue, series 2 orange | swapped | not detectable today |
 | 9 | 3 | Regional table | 7 rows | 6 (Central missing) | **Rows FAIL** |
-| 10 | 3 | Footnote | "…one-hour window." | "…two-hour window." | **not found** |
+| 10 | 3 | Footnote | "…one-hour window." | "…two-hour window." | **Text FAIL** — and it names the change: *“one-hour” → “two-hour”* (W-56; it read **not found** until 2026-11-27) |
 | 11 | 4 | Fuel graph image | 1.3 in from top | 1.5 in | **Top FAIL** |
-| 12 | 4 | Page number | "Page 4 of 4" | missing | **not found** |
+| 12 | 4 | Page number | "Page 4 of 4" | missing | **not found** — and it must stay that way: nothing on the page is like it, so there is nothing to name |
 
 Rows 3, 4 and 8 must show up as **unchecked** in spec coverage, never as a pass.
 

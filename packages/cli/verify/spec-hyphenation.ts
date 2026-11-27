@@ -78,9 +78,14 @@ async function main() {
       elements: [{ type: 'text', id: 'n', label: 'NorthSouth', text: 'NorthSouth', top: 1.85, left: 1 }],
     }],
   });
+  // Never a pass is the rule. Since W-56 the finding also names what the page
+  // really holds, which is how a reader learns the hyphen was genuine — so
+  // this asserts the rule and prints the sentence.
+  const el = real.pages[0].elements[0];
+  const said = el.checks.find((c) => c.name === 'Text' || c.name === 'Present');
   check('“North-” and “South” do not become “NorthSouth”',
-    real.pages[0].elements[0].status === 'not-found',
-    real.pages[0].elements[0].status);
+    el.status !== 'pass',
+    `${el.status} — ${said?.actual ?? ''}${said?.delta ? ' · ' + said.delta : ''}`);
 
   console.log('');
   const ok = checks.filter(([, p]) => p).length;

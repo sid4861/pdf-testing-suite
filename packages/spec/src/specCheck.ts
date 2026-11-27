@@ -560,6 +560,142 @@ function tol(el: { tolerance?: SpecTolerance }, spec: PdfSpec, key: keyof SpecTo
  * ®, ™ and superscripts pass through `canonical` untouched, so they are
  * compared exactly either way.
  */
+/**
+ * How alike two strings are, 0 to 1 — Dice over character bigrams.
+ *
+ * Used only to answer "is there something here that is nearly this?", never
+ * to decide a pass. Bigrams rather than edit distance because a reworded
+ * line — a word added, two swapped — keeps most of its bigrams, while
+ * edit distance punishes it by the length of the word.
+ */
+function similarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = (s: string) => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < s.length - 1; i++) {
+      const g = s.slice(i, i + 2);
+      m.set(g, (m.get(g) ?? 0) + 1);
+    }
+    return m;
+  };
+  const A = grams(a);
+  let total = 0;
+  for (const n of A.values()) total += n;
+  let shared = 0;
+  for (const [g, n] of grams(b)) {
+    total += n;
+    shared += Math.min(n, A.get(g) ?? 0);
+  }
+  return total === 0 ? 0 : (2 * shared) / total;
+}
+
+/** One string inside the other, scored by how much of the longer it is. */
+function containment(a: string, b: string): number {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return long.includes(short) && short.length > 0 ? short.length / long.length : 0;
+}
+
+/**
+ * Which words `expected` has that `actual` does not, and the other way round.
+ *
+ * A longest-common-subsequence walk over the words, so *"one-hour window"*
+ * against *"two-hour window"* reports one word changed rather than the whole
+ * line rewritten. Compared case- and punctuation-insensitively, reported in
+ * the document's own spelling — the reader wants to see the words as they
+ * are, not as the normaliser left them.
+ */
+function wordDiff(expected: string, actual: string): { missing: string[]; extra: string[] } {
+  const split = (t: string) => t.trim().split(/\s+/).filter(Boolean);
+  const key = (t: string) => canonical(t).toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const a = split(expected);
+  const b = split(actual);
+  const n = a.length;
+  const m = b.length;
+  const L: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      L[i][j] = key(a[i]) === key(b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    }
+  }
+  const missing: string[] = [];
+  const extra: string[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (key(a[i]) === key(b[j])) { i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) {
+      missing.push(a[i++]);
+    } else {
+      extra.push(b[j++]);
+    }
+  }
+  while (i < n) missing.push(a[i++]);
+  while (j < m) extra.push(b[j++]);
+  return { missing, extra };
+}
+
+/**
+ * One line saying how what is on the page differs from what was asked for.
+ *
+ * **Siddharth, 2026-11-27:** a finding that says only *not found* makes the
+ * reader open the PDF to learn what the tool already knows. The words that
+ * changed are the finding.
+ */
+export function describeDifference(expected: string, actual: string): string {
+  const list = (xs: string[]) => {
+    const shown = xs.slice(0, 4).map((x) => `“${x}”`).join(', ');
+    return xs.length > 4 ? `${shown} and ${xs.length - 4} more` : shown;
+  };
+  if (normalize(expected) === normalize(actual)) {
+    return expected.trim().toLowerCase() === actual.trim().toLowerCase()
+      ? 'the same words, spaced or punctuated differently'
+      : 'the same words, in a different case';
+  }
+  const { missing, extra } = wordDiff(expected, actual);
+  if (missing.length && extra.length) return `${list(missing)} → ${list(extra)}`;
+  if (missing.length) return `${list(missing)} ${missing.length === 1 ? 'is' : 'are'} missing`;
+  if (extra.length) return `${list(extra)} ${extra.length === 1 ? 'was' : 'were'} added`;
+  return 'the wording differs';
+}
+
+/** Below this, "the nearest text" is not near enough to be worth naming. */
+const NEAR_ENOUGH = 0.55;
+
+/**
+ * The line most like the text that was not found, or null.
+ *
+ * Deliberately conservative. Saying *“X” is here instead* when X is an
+ * unrelated line is worse than saying nothing: the reader goes and checks,
+ * and stops trusting the sentence. Very short wording is excluded outright —
+ * “Page 4” is 60% like “Page 1” by any measure, and a removed page number
+ * must read as removed.
+ */
+function nearestLine(
+  lines: Line[], wanted: string, expTop: number | null,
+): { line: Line; score: number } | null {
+  const want = normalize(wanted);
+  if (want.length < 8) return null;
+  let best: { line: Line; score: number } | null = null;
+  for (const l of lines) {
+    const score = Math.max(similarity(want, l.norm), containment(want, l.norm));
+    if (score < NEAR_ENOUGH) continue;
+    // A fragment is not a rewording. Where the page holds everything that was
+    // asked for and more, naming the longer line is exactly right; where it
+    // holds markedly *less*, it is a piece of the answer being passed off as
+    // the answer — “South” is 62% like “NorthSouth” and is not what the
+    // spec meant.
+    const ratio = Math.min(want.length, l.norm.length) / Math.max(want.length, l.norm.length);
+    if (!l.norm.includes(want) && ratio < 0.6) continue;
+    if (!best || score > best.score + 0.02) { best = { line: l, score }; continue; }
+    // As alike as each other: the one nearest where it was expected wins.
+    if (expTop != null && Math.abs(score - best.score) <= 0.02
+      && Math.abs(l.top - expTop) < Math.abs(best.line.top - expTop)) {
+      best = { line: l, score };
+    }
+  }
+  return best;
+}
+
 function wordingCheck(expected: string, actualLine: string, exact: boolean): CheckResult {
   const show = (t: string) => `“${t.length > 80 ? t.slice(0, 77) + '…' : t}”`;
 
@@ -694,15 +830,19 @@ const lineBox = (l: Line): Box => ({
 });
 
 /** Failure result for an anchor whose text is not on the page. */
-function anchorMissing(base: ElementResult, anchor: SpecAnchor): ElementResult {
+function anchorMissing(base: ElementResult, anchor: SpecAnchor, lines: Line[] = []): ElementResult {
+  // An anchor that cannot be found takes its element with it, so the one
+  // thing worth saying is what the page says instead of the label.
+  const near = nearestLine(lines, anchor.text, null);
   return {
     ...base,
     status: 'not-found',
     checks: [{
       name: 'Anchor',
       expected: `text “${anchor.text}” on the page`,
-      actual: 'not found',
+      actual: near ? `the nearest text is “${near.line.text}”` : 'no text like it on the page',
       pass: false,
+      ...(near ? { delta: describeDifference(anchor.text, near.line.text) } : {}),
     }],
   };
 }
@@ -818,6 +958,7 @@ function checkText(
   const posTol = tolPt(el, spec, 'position', u2p);
   const want = normalize(el.text);
   const mode = el.match ?? 'contains';
+  const show = (t: string) => `“${t.length > 80 ? t.slice(0, 77) + '…' : t}”`;
 
   let candidates = lines.filter((l) => (mode === 'exact' ? l.norm === want : l.norm.includes(want)));
 
@@ -837,8 +978,40 @@ function checkText(
     actualBox: null,
   };
   if (candidates.length === 0) {
-    base.checks.push({ name: 'Present', expected: 'found', actual: 'not found', pass: false });
-    return base;
+    // **Not found is the least useful true thing a checker can say**
+    // (Siddharth, 2026-11-27). Where the page holds something that is nearly
+    // this text, name it and name the words that changed: the reader is
+    // trying to learn what the document says, and *not found* sends them to
+    // the PDF to find out what the tool already knows.
+    const near = nearestLine(lines, el.text, expTop);
+    if (!near) {
+      base.checks.push({
+        name: 'Present',
+        expected: show(el.text),
+        actual: 'nothing like this text is on the page',
+        pass: false,
+      });
+      return base;
+    }
+    base.checks.push({
+      name: 'Text',
+      expected: show(el.text),
+      actual: show(near.line.text),
+      delta: describeDifference(el.text, near.line.text),
+      pass: false,
+    });
+    // It is on the page, so where it is is a real answer rather than noise —
+    // and it is how a reader tells a reworded line from a moved one.
+    base.checks.push(...positionChecks(el, lineEdges(near.line), u2p, posTol, fmt));
+    return {
+      ...base,
+      // `fail` rather than `not-found`: the element **is** there and is
+      // wrong, which is a different thing from absent, and the chip saying
+      // NOT FOUND over a row that names the text found was its own small lie.
+      status: 'fail',
+      detail: `${show(el.text)} → ${show(near.line.text)}`,
+      actualBox: lineBox(near.line),
+    };
   }
 
   const checks: CheckResult[] = [];
@@ -848,7 +1021,7 @@ function checkText(
   // whichever copy happens to sit nearest the declared top.
   if (el.anchor) {
     const region = anchorRegion(el.anchor, lines, u2p);
-    if (!region) return anchorMissing(base, el.anchor);
+    if (!region) return anchorMissing(base, el.anchor, lines);
     checks.push({ name: 'Anchor', expected: `“${el.anchor.text}”`, actual: 'found', pass: true });
     const near = candidates.filter((l) => region.keep(lineBox(l)));
     if (near.length === 0) {
@@ -986,7 +1159,12 @@ function checkImage(
     detail: `image ${el.width}×${el.height}`, checks: [], expectedBox: exp, actualBox: null,
   };
   if (images.length === 0) {
-    base.checks.push({ name: 'Present', expected: 'found', actual: 'no image', pass: false });
+    base.checks.push({
+      name: 'Present',
+      expected: `an image ${fmt(el.width * u2p)} × ${fmt(el.height * u2p)} here`,
+      actual: 'this page has no images at all',
+      pass: false,
+    });
     return base;
   }
 
@@ -997,7 +1175,7 @@ function checkImage(
   // only way to tell two images apart when the layout has moved.
   if (el.anchor) {
     const region = anchorRegion(el.anchor, lines, u2p);
-    if (!region) return anchorMissing(base, el.anchor);
+    if (!region) return anchorMissing(base, el.anchor, lines);
     checks.push({
       name: 'Anchor',
       expected: `“${el.anchor.text}”`,
@@ -1061,7 +1239,7 @@ function checkTable(
 
   if (el.anchor) {
     const region = anchorRegion(el.anchor, lines, u2p);
-    if (!region) return anchorMissing(base, el.anchor);
+    if (!region) return anchorMissing(base, el.anchor, lines);
     anchorChecks.push({ name: 'Anchor', expected: `“${el.anchor.text}”`, actual: 'found', pass: true });
     // Anchor the table to the label's edge rather than to a coordinate, so
     // content growing above it does not orphan the table.
@@ -1089,7 +1267,23 @@ function checkTable(
     }
   }
   if (rows.length < 2) {
-    base.checks.push({ name: 'Present', expected: 'found', actual: 'not found', pass: false });
+    // What the area actually holds, rather than the bare fact that it is not
+    // a table: one row where several were expected is a different defect
+    // from an empty area, and the nearest rows say which.
+    const nearest = inSpan[0];
+    const away = nearest != null && expTop != null
+      ? ` — the nearest rows start ${fmt(Math.abs(nearest.top - expTop))} ${nearest.top > expTop ? 'lower' : 'higher'}`
+      : '';
+    base.checks.push({
+      name: 'Present',
+      expected: `${el.rows != null ? `${el.rows} rows` : 'rows'} across ${fmt(expWidth)} here`,
+      actual: rows.length === 1
+        ? `only one row of columns in that area${away}`
+        : inSpan.length === 0
+          ? 'nothing laid out in columns in that area'
+          : `no rows where the table should start${away}`,
+      pass: false,
+    });
     return base;
   }
   const left = Math.min(...rows.map((r) => r.left));
@@ -1131,8 +1325,31 @@ function checkParagraph(
     if (joined) startIdx = lines.indexOf(joined.line);
   }
   if (startIdx < 0) {
-    base.checks.push({ name: 'Present', expected: 'found', actual: 'not found', pass: false });
-    return base;
+    // Same reasoning as `checkText`: name the paragraph that is there.
+    const near = nearestLine(lines, el.text, expTop);
+    const show = (t: string) => `“${t.length > 80 ? t.slice(0, 77) + '…' : t}”`;
+    if (!near) {
+      base.checks.push({
+        name: 'Present',
+        expected: show(el.text),
+        actual: 'no paragraph on this page starts like that',
+        pass: false,
+      });
+      return base;
+    }
+    base.checks.push({
+      name: 'Text',
+      expected: show(el.text),
+      actual: show(near.line.text),
+      delta: describeDifference(el.text, near.line.text),
+      pass: false,
+    });
+    return {
+      ...base,
+      status: 'fail',
+      detail: `${show(el.text)} → ${show(near.line.text)}`,
+      actualBox: lineBox(near.line),
+    };
   }
   const start = lines[startIdx];
   // Collect following lines aligned to the same left edge (the paragraph body).
@@ -1255,7 +1472,7 @@ export async function runSpec(
   // override of the binding, not a question for it.
   const override = opts.specPageIndex != null && opts.pdfPageOverride != null;
   const bound = !override && hasPagesList(selected)
-    ? bindPages(await pageTexts(pdf), selected)
+    ? bindPages(await pageTexts(pdf), selected, opts.pageMap)
     : null;
 
   const steps: { sp: SpecPage; pdfPage: number | null; binding: SpecPageResult['binding']; occurrence: number }[] =
@@ -1273,9 +1490,12 @@ export async function runSpec(
         occurrence: 1,
       }));
 
-  // An explicit mapping wins over whatever the binder decided, and says so in
-  // the report by leaving the binding as `declared`.
-  if (opts.pageMap) {
+  // A spec with no Pages List has no binder to tell, so the mapping is applied
+  // to the steps here. **Only** then: `bindPages` has been given the map above
+  // and has already bound those pages, and doing it twice would flatten a
+  // repeating page's occurrences onto one PDF page and leave the findings
+  // arguing with the mapping.
+  if (opts.pageMap && !bound) {
     for (const st of steps) {
       const at = opts.pageMap[st.sp.page];
       if (at != null) {

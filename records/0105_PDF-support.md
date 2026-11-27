@@ -138,6 +138,11 @@ from the font **name** only.
 - **Enforced today:** nothing. W-12 turns decision 1 into a check.
 - The `describes` rows in the register tie this record to every file that decides a cell,
   so the commit guard asks for this record when one of them changes.
+- **Unchanged by W-56 (2026-11-27), and said out loud because `specCheck.ts` moved.** The
+  near-match that now names what a page holds instead of reporting *not found* only
+  **describes a failure that has already happened**; it reads nothing new out of the PDF
+  and changes no cell of the support table. If it ever decides a *pass*, that is a change
+  to this record and not only to SR-SPEC-CHECK.
 
 ### Alternatives considered
 

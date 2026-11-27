@@ -250,6 +250,15 @@ is the same kind of report written in Template v2 (the legacy-layout sample was 
 - **Not built, and named:** decision 10 (rich-text per-word styles), decision 12 (relative
   values — "centered", "same as above"), and the blank template artefact decision 7 implies.
   The register therefore says **partly**, not yes.
+- **2026-11-27 (W-55, W-56) — the reading is unchanged.** The tab gained a sheet-to-page
+  pairing panel and its findings now name what the page holds instead of saying *not
+  found* (SR-SPEC-CHECK decisions 2a and 12a). Neither touches intake:
+  `readSpecWorkbook → readTemplate → compileSpec` and the validation report are exactly as
+  decisions 1–14 leave them, and `validateSpec` is untouched. Two visible consequences sit
+  beside this record's own output and are named so nobody looks for a cause here: in the
+  results rail a check whose two values are **sentences** now takes the whole row rather
+  than two 70px columns, and the fixture's deviation 10 is no longer expected to read *not
+  found* — its README row now says **Text FAIL** with the words that changed.
 - **Compilation, since 2026-11-05:** a Tolerance cell is read in the row's own unit (it was
   read in the spec's, so a 2 mm band became 2 in), `Check?` is honoured before an element is
   built rather than after, and a position written from the bottom or the right is converted
