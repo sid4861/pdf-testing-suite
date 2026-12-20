@@ -1,0 +1,29 @@
+# Dependabot version updates. Security updates are switched on separately in
+# Settings > Code security.
+version: 2
+updates:
+  # Root npm workspace (the app and every package without its own lockfile)
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # The CLI package keeps its own lockfile
+  - package-ecosystem: "npm"
+    directory: "/packages/cli"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      cli-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # GitHub Actions, for when workflows are added
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
