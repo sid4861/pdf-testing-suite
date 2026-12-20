@@ -2,7 +2,7 @@
 # Settings > Code security.
 version: 2
 updates:
-  # Web app (Vite + TypeScript) at the repo root
+  # Root npm workspace (the app and every package without its own lockfile)
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -12,22 +12,15 @@ updates:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
 
-  # Node CLI
+  # The CLI package keeps its own lockfile
   - package-ecosystem: "npm"
-    directory: "/cli"
+    directory: "/packages/cli"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
     groups:
       cli-minor-and-patch:
         update-types: ["minor", "patch"]
-
-  # Python CLI (zero runtime deps today; this covers build requirements)
-  - package-ecosystem: "pip"
-    directory: "/cli-py"
-    schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 3
 
   # GitHub Actions, for when workflows are added
   - package-ecosystem: "github-actions"
